@@ -137,7 +137,7 @@ function renderD() {
   if (D.preview) btns = [['back', 'Вернуться', 'main']];
   else if (D.over) btns = [['next', 'Следующий', 'main'], ['again', 'Ещё раз']].concat(L.p[L.p.length - 1][1].endsWith('#') ? [] : [['play', 'Доиграть']]);
   else btns = [['hint', 'Подсказка'], ['again', 'Заново'], ['next', 'Другой']].concat(D.bad ? [['punish', 'Как накажут?']] : []);
-  const info = `<span class="moves">${esc(moveList(L.p.slice(0, D.ply).map(p => p[1])))}</span><br>Без ошибок пройдено: ${S.deb.done} из ${S.deb.total}`;
+  const info = `<span class="moves">${esc(moveList(L.p.slice(0, D.ply).map(p => p[1])))}</span>${S.deb.total ? `<br>Без ошибок пройдено: ${S.deb.done} из ${S.deb.total}` : ''}`;
   const good = !D.preview && !D.over && D.msg.startsWith('✓ ');
   if (D.preview) return out('Так накажут (быстрая проверка).', info, btns);
   if (D.over) return out(D.msg, info, btns, { icon: ['ok', '✓'], title: 'Вариант пройден', sub: D.mist ? '' : 'без ошибок' });
@@ -271,7 +271,7 @@ function renderE() {
   });
   E.anim = null;
   const s = S.egst[S.ui.ep];
-  const boxes = `<div class="grid2"><div class="stat"><b>${E.n}</b><small>твоих ходов</small></div>${S.ui.ep === 'P' ? '' : `<div class="stat"><b>${E.ideal}</b><small>идеально мат за</small></div>`}</div>`;
+  const boxes = `<div class="grid2"><div class="stat"><b>${E.n}</b><small>${plural(E.n, 'твой ход', 'твоих хода', 'твоих ходов')}</small></div>${S.ui.ep === 'P' ? '' : `<div class="stat"><b>${E.ideal}</b><small>идеально мат за</small></div>`}</div>`;
   $('legend').innerHTML = '';
   out(E.msg, boxes + (s && s.ok ? `<div style="margin-top:8px">Доведено до победы: ${s.ok} ${plural(s.ok, 'раз', 'раза', 'раз')}</div>` : ''),
     E.promo ? [['pq', 'Ферзь', 'main'], ['pr', 'Ладья']] : [['hint', 'Подсказка'], ['undo', 'Отменить'], ['new', 'Новая позиция']]);

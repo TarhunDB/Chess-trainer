@@ -281,14 +281,15 @@ function replayText(p) {
 }
 
 /* ---------- экран ---------- */
-// ходы линии в обычной записи с номерами: 24.Qg8+ 24…Rxg8 25.Nf7#
+// ходы линии в обычной записи: 24.Qg8+ 24…Rxg8 25.Nf7#; если номер хода в позиции неизвестен, без номеров
 function sanLine(fen, pv, n) {
   const c = new Chess(fen), out = [];
   let no = +fen.split(' ')[5] || 1;
+  const numbered = no > 1;
   for (let i = 0; i < pv.length && i < n; i++) {
     const w = c.turn() === 'w', m = c.move(uo(pv[i]));
     if (!m) break;
-    out.push(`${no}${w ? '.' : '…'}${m.san}`);
+    out.push(numbered ? `${no}${w ? '.' : '…'}${m.san}` : `${!w && !i ? '…' : ''}${m.san}`);
     if (!w) no++;
   }
   return out;
@@ -351,7 +352,7 @@ function renderZ() {
     $('ahead').innerHTML = ''; $('legend').innerHTML = '';
     const gave = Z.verdict === 'gave';
     return out(Z.msg, '', [['znext', 'Следующая', 'main']].concat(p.an ? [['rbest', `${icon('play')}Верный ход`]] : [], p.played && p.an && p.an.moves[p.played] ? [['rgame', `${icon('play')}Из партии`]] : [], [['zre', 'Заново']]),
-      { sheet: true, icon: gave ? ['info', '!'] : ['ok', '!'], title: gave ? 'Ответ' : Z.verdict === 'mate' ? 'Верно, мат!' : 'Верно!', sub: Z.verdict === 'mate' && Z.mate && Z.mate.first ? 'Все защиты разобраны' : repeatNote(p.id).trim(), chips: doneChips(p).map((t, i, a) => [t, i === a.length - 1]) });
+      { sheet: true, icon: gave ? ['info', '!'] : ['ok', '!'], title: gave ? 'Ответ' : Z.verdict === 'mate' ? 'Верно, мат!' : 'Верно!', sub: Z.verdict === 'mate' && Z.mate && Z.mate.first ? 'Все защиты разобраны' : repeatNote(p.id).trim(), chips: doneChips(p).map((t, i, a) => [t, a[a.length - 1].endsWith('#') ? i === a.length - 1 : i === 0]) });
   }
   if (Z.show && !Z.busy) {
     const v = Z.verdict, soft = v === 'close' || v === 'weak' || v === 'slow';
