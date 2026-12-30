@@ -26,27 +26,53 @@ const ICON = {
 const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 
 /* ---------- шторка: закрывается кнопкой «назад» телефона и тапом по фону ---------- */
+// history.back() срабатывает не сразу, поэтому переход на другой экран ждёт, пока запись шторки уйдёт из истории
 const Sheet = {
-  open: false, onclose: null,
+  open: false, onclose: null, backing: false, after: null,
   show(html, onclose = null) {
     const el = document.getElementById('sheet');
+    el.onclick = null;
     el.innerHTML = html;
     el.scrollTop = 0;
     this.onclose = onclose;
-    if (!this.open) { this.open = true; history.pushState({ ...(history.state || {}), sheet: true }, ''); }
+    if (!this.open) { this.open = true; if (!this.backing) this.push(); }
     document.getElementById('overlay').hidden = false;
     return el;
   },
+  push() { history.pushState({ ...(history.state || {}), sheet: true }, ''); },
   hide(fromPop = false) {
     if (!this.open) return;
     this.open = false;
     document.getElementById('overlay').hidden = true;
     const f = this.onclose;
     this.onclose = null;
-    if (!fromPop && history.state && history.state.sheet) history.back();
+    if (!fromPop && !this.backing && history.state && history.state.sheet) { this.backing = true; history.back(); }
     if (f) f();
-  }
+  },
+  // событие «назад»: true, если оно было про шторку
+  pop() {
+    if (this.backing) {
+      this.backing = false;
+      if (this.open) this.push();
+      const f = this.after;
+      this.after = null;
+      if (f) f();
+      return true;
+    }
+    if (this.open) { this.hide(true); return true; }
+    return false;
+  },
+  then(f) { if (this.backing) this.after = f; else f(); }
 };
+
+const plural = (n, one, few, many) => { const a = Math.abs(n) % 100, b = a % 10; return a > 10 && a < 20 ? many : b === 1 ? one : b >= 2 && b <= 4 ? few : many; };
+// перерисовка страницы не должна отбрасывать список наверх
+function paint(id, html) {
+  const el = document.getElementById(id), page = el.querySelector('.page'), top = page ? page.scrollTop : 0;
+  el.innerHTML = html;
+  const now = el.querySelector('.page');
+  if (now) now.scrollTop = top;
+}
 
 let toastT = 0;
 function toast(text, ms = 3200) {
