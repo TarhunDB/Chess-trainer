@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Доска-тренажёр</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0E2225">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script>
+/* тема до первой отрисовки, чтобы при запуске не мигала тёмная */
+(function () {
+  var p = 'dark';
+  try { p = localStorage.getItem('theme') || 'dark'; } catch (e) {}
+  var t = p === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : p === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t;
+  if (t === 'light') document.querySelector('meta[name="theme-color"]').content = '#F3F6F6';
+})();
+</script>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="root">
+
+<section id="start" class="screen" hidden></section>
+<section id="today" class="screen" hidden></section>
+<section id="queue" class="screen" hidden></section>
+<section id="setup" class="screen" hidden></section>
+<section id="games" class="screen" hidden></section>
+<section id="learn" class="screen" hidden></section>
+<section id="settings" class="screen" hidden></section>
+
+<section id="act" class="screen" hidden>
+  <header class="bar">
+    <button class="iconbtn bare" id="back" aria-label="Назад"></button>
+    <div class="bt" id="atitle"></div>
+    <button class="iconbtn" id="help" aria-label="Как это работает">?</button>
+  </header>
+  <div id="aprog" hidden></div>
+  <div id="ahead"></div>
+  <div class="player" id="pltop" hidden></div>
+  <div id="boardbox"><svg id="board" class="board" viewBox="0 0 360 360" role="img" aria-label="Шахматная доска"></svg></div>
+  <div class="player" id="plbot" hidden></div>
+  <div id="panel">
+    <div class="phead" id="phead"></div>
+    <div id="legend"></div>
+    <p id="msg" aria-live="polite"></p>
+    <div id="chips"></div>
+    <p id="info"></p>
+    <div class="grow"></div>
+    <div id="btns"></div>
+  </div>
+  <div id="tools" hidden></div>
+</section>
+
+<nav id="tabs" aria-label="Разделы" hidden></nav>
+</div>
+
+<div id="overlay" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
+<div id="toast" role="status" hidden></div>
+<div id="defs"></div>
+
+<script src="chess.js"></script>
+<script src="data.js"></script>
+<script src="endgame.js"></script>
+<script src="version.js"></script>
+<script src="ui.js"></script>
+<script src="db.js"></script>
+<script src="core.js"></script>
+<script src="store.js"></script>
+<script src="game.js"></script>
+<script src="puzzles.js"></script>
+<script src="eye.js"></script>
+<script src="pgn.js"></script>
+<script src="learn.js"></script>
+<script src="chesscom.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
