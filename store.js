@@ -3,7 +3,7 @@
 const dayStr = (add = 0) => { const d = new Date(); d.setDate(d.getDate() + add); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 const defaults = () => ({
-  set: { color: 'w', level: 1, guard: true, clock: 0, nick: '', since: '', rapidOnly: true, theme: 'dark', sound: true, vibrate: true, setupDone: false },
+  set: { color: 'w', level: 1, guard: true, clock: 0, nick: '', since: '', rapidOnly: true, theme: 'dark', sound: true, vibrate: true, setupDone: false, debuts: false },
   st: { games: 0, wins: 0, bad: 0, abandoned: 0, solved: {} },
   g: null, z: null,
   bank: {}, rv: {}, games: [], mistakes: {},
@@ -11,54 +11,69 @@ const defaults = () => ({
   deb: { done: 0, total: 0, lines: {}, scen: -1, cur: null },
   eg: {}, egst: {},
   ui: { mode: '', ep: 'Q' },
-  cc: null // последняя проверка chess.com
+  cc: null, // последнее обновление партий с chess.com
+  sync: { key: '', done: {} } // какие прошлые месяцы уже загружены целиком
 });
 let S = defaults();
-const KV = ['set', 'st', 'g', 'z', 'rv', 'pool', 'ex', 'deb', 'eg', 'egst', 'ui', 'cc'];
-const saved = { games: new Map(), mistakes: new Map(), tasks: new Map(), kv: new Map() };
+const KV = ['set', 'st', 'g', 'z', 'rv', 'pool', 'ex', 'deb', 'eg', 'egst', 'ui', 'cc', 'sync'];
+// партий и ошибок со временем тысячи: пишем только отмеченные touch(), а не сравниваем всё при каждом сохранении
+const saved = new Map(); // настройки и прочие мелкие записи: что уже лежит в базе
+const dirty = { games: new Set(), mistakes: new Set(), tasks: new Set() };
+const touch = (store, id) => dirty[store].add(id);
+const gameById = id => S.games.find(g => g.id === id);
 let newAttempts = [], flushT = 0, flushing = null, storageFailed = false;
 
 async function load() {
   await DB.open();
   const [games, mistakes, tasks, kv] = await Promise.all(['games', 'mistakes', 'tasks', 'kv'].map(DB.all));
   const d = defaults(), raw = {};
-  kv.forEach(r => { raw[r.k] = r.v; saved.kv.set(r.k, JSON.stringify(r.v)); });
+  kv.forEach(r => { raw[r.k] = r.v; saved.set(r.k, JSON.stringify(r.v)); });
   S = Object.assign(d, raw);
-  for (const k of ['set', 'st', 'ex', 'deb', 'ui']) S[k] = Object.assign(defaults()[k], raw[k]);
+  for (const k of ['set', 'st', 'ex', 'deb', 'ui', 'sync']) S[k] = Object.assign(defaults()[k], raw[k]);
+  // кто прошёл первый запуск до появления выбора, у того дебюты остаются включёнными
+  if (raw.set && raw.set.setupDone && raw.set.debuts === undefined) S.set.debuts = true;
   S.games = games.sort((a, b) => b.at - a.at);
   S.mistakes = {}; S.bank = {};
-  games.forEach(g => saved.games.set(g.id, JSON.stringify(g)));
-  mistakes.forEach(m => { S.mistakes[m.id] = m; saved.mistakes.set(m.id, JSON.stringify(m)); });
-  tasks.forEach(t => { S.bank[t.id] = t; saved.tasks.set(t.id, JSON.stringify(t)); });
+  mistakes.forEach(m => { S.mistakes[m.id] = m; });
+  tasks.forEach(t => { S.bank[t.id] = t; });
 }
 // всё, что изменилось с прошлой записи, уходит одной транзакцией
 function flush() {
   clearTimeout(flushT); flushT = 0;
   if (flushing) return flushing.then(flush);
-  const ops = [], marks = [];
-  const diff = (map, store, id, value) => {
-    const body = JSON.stringify(value);
-    if (map.get(id) === body) return;
-    ops.push([store, 'put', JSON.parse(store === 'kv' ? `{"k":${JSON.stringify(id)},"v":${body}}` : body)]);
-    marks.push([map, id, body]);
-  };
-  S.games.forEach(g => diff(saved.games, 'games', g.id, g));
-  Object.values(S.mistakes).forEach(m => diff(saved.mistakes, 'mistakes', m.id, m));
-  Object.values(S.bank).forEach(t => diff(saved.tasks, 'tasks', t.id, t));
-  KV.forEach(k => diff(saved.kv, 'kv', k, S[k] === undefined ? null : S[k]));
+  const ops = [], marks = [], sent = [];
+  const get = { games: gameById, mistakes: id => S.mistakes[id], tasks: id => S.bank[id] };
+  for (const store of ['games', 'mistakes', 'tasks']) {
+    for (const id of dirty[store]) {
+      const v = get[store](id);
+      if (v) ops.push([store, 'put', v]);
+      sent.push([store, id]);
+    }
+    dirty[store].clear();
+  }
+  KV.forEach(k => {
+    const body = JSON.stringify(S[k] === undefined ? null : S[k]);
+    if (saved.get(k) === body) return;
+    ops.push(['kv', 'put', { k, v: JSON.parse(body) }]);
+    marks.push([k, body]);
+  });
   const tries = newAttempts;
   newAttempts = [];
   tries.forEach(a => ops.push(['attempts', 'put', a]));
   if (!ops.length) return Promise.resolve();
-  flushing = DB.write(ops).then(() => {
-    marks.forEach(([map, id, body]) => map.set(id, body));
-    storageFailed = false;
-  }, e => {
+  const failed = e => {
     console.error('save', e);
+    sent.forEach(([store, id]) => touch(store, id));
     newAttempts = tries.concat(newAttempts);
     if (!storageFailed) toast('Не удалось сохранить: память телефона недоступна или заполнена.', 6000);
     storageFailed = true;
-  }).finally(() => { flushing = null; });
+  };
+  let write;
+  try { write = DB.write(ops); } catch (e) { failed(e); return Promise.resolve(); }
+  flushing = write.then(() => {
+    marks.forEach(([k, body]) => saved.set(k, body));
+    storageFailed = false;
+  }, failed).finally(() => { flushing = null; });
   return flushing;
 }
 function save() { if (!flushT) flushT = setTimeout(flush, 30); }
@@ -74,12 +89,13 @@ const validFen = fen => typeof fen === 'string' && !!new Chess().load(fen);
 function mistakeAdd(x, task) {
   const id = 'e' + hashStr(`${fkey(x.fen)}|${(x.src && x.src.game) || ''}|${x.played || ''}|${x.moveNo || ''}`);
   if (S.mistakes[id]) return;
+  touch('mistakes', id);
   S.mistakes[id] = {
     id, task, at: Date.now(), game: (x.src && x.src.game) || null, source: (x.src && x.src.type) || 'bot',
     fen: x.fen, fenAfter: x.played ? fenAfter(x.fen, x.played) : null, played: x.played || null, prev: x.last || null, moveNo: x.moveNo || null, kind: x.kind || 'blunder',
     before: x.before || (x.an && x.an.moves[x.an.best]) || null, after: x.after || (x.an && x.played && x.an.moves[x.played]) || null,
     best: (x.before && x.before.pv && x.before.pv[0]) || (x.an && x.an.best) || null,
-    time: x.time === undefined ? null : x.time, tags: [], engine: 'sf10-wasm', depth: x.depth || (x.an && x.an.d) || null, rules: 1, mode: 'chess', size: 8
+    time: x.time === undefined ? null : x.time, grade: x.grade || null, tags: [], engine: 'sf10-wasm', depth: x.depth || (x.an && x.an.d) || null, rules: 2, mode: 'chess', size: 8
   };
 }
 function bankAdd(x) {
@@ -92,12 +108,14 @@ function bankAdd(x) {
     it.last = it.last || x.last || null; it.moveNo = it.moveNo || x.moveNo || null;
     if (x.kind === 'mate') it.kind = 'mate';
     if (x.an && !it.an) it.an = x.an;
-    if (!it.deleted) it.off = false;
+    // повторный разбор той же партии не возвращает задачу, которую движок уже снял
+    if (!it.deleted && !x.once) it.off = false;
     it.up = Date.now();
   } else {
     let id = 'm' + hashStr(key);
-    it = S.bank[id] = { id, key, fen: x.fen, kind: x.kind || 'blunder', played: x.played || null, playedSan: x.playedSan || null, also: [], last: x.last || null, moveNo: x.moveNo || null, src: x.src, at: Date.now(), up: Date.now(), times: 1, an: x.an || null, off: false };
+    it = S.bank[id] = { id, key, fen: x.fen, kind: x.kind || 'blunder', played: x.played || null, playedSan: x.playedSan || null, also: [], last: x.last || null, moveNo: x.moveNo || null, src: x.src, at: x.at || Date.now(), up: Date.now(), times: 1, an: x.an || null, off: false };
   }
+  touch('tasks', it.id);
   mistakeAdd(x, it.id);
   // ошибся так же ещё раз: выученная задача возвращается
   const r = S.rv[it.id];
@@ -119,14 +137,27 @@ function rvResult(id, ok) {
 function addGame(rec) {
   const i = S.games.findIndex(x => x.id === rec.id);
   if (i >= 0) S.games[i] = rec; else S.games.unshift(rec);
+  touch('games', rec.id);
   save();
 }
-// позиции для «Что под боем?»
-function poolAdd(fen, last) {
+// удалённая задача не возвращается при повторном разборе и импорте; ошибка остаётся в статистике
+function setDeleted(id, deleted) {
+  const it = S.bank[id];
+  if (!it) return;
+  it.deleted = deleted; it.up = Date.now();
+  touch('tasks', id);
+  save();
+}
+// позиции для «Что под боем?»; когда их слишком много, уходят позиции из самых старых партий
+function poolAdd(fen, last, at = Date.now()) {
   const k = fkey(fen);
   if (S.pool.some(p => fkey(p.fen) === k)) return;
-  S.pool.push({ fen, last: last || null });
-  if (S.pool.length > 300) S.pool.splice(0, S.pool.length - 300);
+  S.pool.push({ fen, last: last || null, at });
+  while (S.pool.length > 300) {
+    let old = 0;
+    S.pool.forEach((p, i) => { if ((p.at || 0) < (S.pool[old].at || 0)) old = i; });
+    S.pool.splice(old, 1);
+  }
 }
 
 /* ---------- задачи тренера из файла (формат claude/engine/puzzle.py или список таких задач) ---------- */
@@ -152,6 +183,7 @@ function takeTask(d) {
   if (goodAn(d.an)) it.an = JSON.parse(JSON.stringify(d.an));
   if (d.mate && typeof d.mate === 'object' && Object.keys(d.mate).every(isUci)) it.mate = d.mate;
   S.bank[it.id] = it;
+  touch('tasks', it.id);
   return old ? 'upd' : 'new';
 }
 function importTasks(text) {

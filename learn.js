@@ -301,11 +301,11 @@ function renderLearn() {
   const piece = p => `<svg viewBox="0 0 45 45" width="44" height="44" aria-hidden="true"><use href="#pc-w${p}"/></svg>`;
   paint('learn', `<div class="page">
     <div class="title-row"><h1>Учить</h1></div>
-    <section class="card">
+    ${S.set.debuts ? `<section class="card">
       <div class="headline">${miniBoard(DEBUT_BOARD, 112, false, [num('b2'), num('b3')])}<div><h2>Дебюты</h2><p class="muted">Белыми 1.b3, чёрными ...g6</p></div></div>
       <button class="selector" data-a="pick">${esc(scenName(S.deb.scen))}${icon('down')}</button>
       <button class="btn primary" data-a="learn:debut">Тренировать</button>
-    </section>
+    </section>` : ''}
     <section class="card"><h2>Эндшпили</h2>
       <div class="grid3">${Object.entries(EPS).map(([k, v]) => `<button class="tile" data-a="ending:${k}">${piece(k)}<span>${v}</span></button>`).join('')}</div>
     </section>

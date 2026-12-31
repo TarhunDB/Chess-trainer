@@ -83,6 +83,22 @@ function toast(text, ms = 3200) {
   toastT = setTimeout(() => { el.hidden = true; }, ms);
 }
 
+// уведомление внизу с одной кнопкой, например «Отменить»
+let snackT = 0;
+function snack(title, sub, action, fn) {
+  let el = document.getElementById('snack');
+  if (!el) { el = document.createElement('div'); el.id = 'snack'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  el.innerHTML = '<span><b></b><small></small></span><button></button>';
+  el.querySelector('b').textContent = title;
+  el.querySelector('small').textContent = sub;
+  const b = el.querySelector('button');
+  b.textContent = action;
+  b.onclick = () => { el.hidden = true; clearTimeout(snackT); fn(); };
+  el.hidden = false;
+  clearTimeout(snackT);
+  snackT = setTimeout(() => { el.hidden = true; }, 6000);
+}
+
 /* ---------- звуки (синтез, без чужих файлов) и вибрация ---------- */
 const Fx = {
   ctx: null, sound: true, vibro: true,

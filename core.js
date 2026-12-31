@@ -174,8 +174,8 @@ function animOf(u, board) {
   if (p && p.toLowerCase() === 'k' && Math.abs(t - f) === 2) out.push(t > f ? [f + 3, f + 1] : [f - 4, f - 1]);
   return out;
 }
-const GLYPH = { ok: '#86DDA4', bad: '#FF8370', warn: '#F2D45C', miss: '#C9A6FF' };
-function boardSvg({ a, flip = false, sel = null, dots = [], last = [], check = -1, marks = {}, arrows = [], glyph = null }, coords = true) {
+const GLYPH = { ok: '#86DDA4', bad: '#FF8370', warn: '#F2D45C', miss: '#C9A6FF', great: '#E3B251', mist: '#FF9F5A' };
+function boardSvg({ a, flip = false, sel = null, dots = [], last = [], check = -1, marks = {}, arrows = [], glyph = null, chk = 'chk' }, coords = true) {
   let base = '', pieces = '', over = '';
   for (let q = 0; q < 64; q++) {
     const f = q & 7, r = q >> 3, [x, y] = xyOf(q, flip), light = (f + r) % 2;
@@ -184,7 +184,7 @@ function boardSvg({ a, flip = false, sel = null, dots = [], last = [], check = -
     if (last.includes(q)) base += box('last');
     if (q === sel) base += box('sel');
     if (marks[q]) base += box(marks[q]);
-    if (q === check) base += `<circle cx="${x + 22.5}" cy="${y + 22.5}" r="22" fill="url(#chk)"/>`;
+    if (q === check) base += `<circle cx="${x + 22.5}" cy="${y + 22.5}" r="22" fill="url(#${chk})"/>`;
     if (coords && x === 0) base += `<text x="2.5" y="${y + 10}" class="${light ? 'cl' : 'cd'}">${r + 1}</text>`;
     if (coords && y === 315) base += `<text x="${x + 37}" y="357" class="${light ? 'cl' : 'cd'}">${FILES[f]}</text>`;
     if (a[q]) pieces += `<g data-q="${q}"><use href="#pc-${a[q] === a[q].toUpperCase() ? 'w' : 'b'}${a[q]}" x="${x}" y="${y}"/></g>`;
@@ -207,6 +207,10 @@ function draw(o) {
   board.innerHTML = '<defs><radialGradient id="chk"><stop offset="0" stop-color="#DC281E" stop-opacity=".95"/><stop offset="1" stop-color="#DC281E" stop-opacity="0"/></radialGradient></defs>' + boardSvg(o);
   if (!anim.length) return;
   Fx.move();
+  slide(board, anim, flip);
+}
+// фигуры доезжают со старых полей на новые
+function slide(board, anim, flip) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   for (const [from, to] of anim) {
     const g = board.querySelector(`g[data-q="${to}"]`);
@@ -248,7 +252,7 @@ function choose(U, c, q) {
 
 /* ---------- движок: Stockfish 10 (WebAssembly) в отдельном потоке, очередь с приоритетами ---------- */
 // приоритеты: 0 игрок ждёт ответа, 1 ход соперника, 2 фоновый разбор (его можно прервать)
-const Eng = {
+const makeEngine = () => ({
   w: null, ok: false, fail: false, job: null, q: [], timer: 0, onfail: null,
   start() {
     if (this.w || this.fail) return;
@@ -300,18 +304,28 @@ const Eng = {
       else j.done({ best: s.split(' ')[1], lines: j.lines.filter(Boolean) });
       this.next();
     }
+  },
+  reset() { if (this.ok && !this.job && !this.q.length) this.w.postMessage('ucinewgame'); },
+  // освободить память, когда фоновая работа кончилась
+  stop() {
+    if (this.job || this.q.length) return;
+    clearTimeout(this.timer);
+    if (this.w) this.w.terminate();
+    this.w = null; this.ok = false;
   }
-};
+});
+const Eng = makeEngine();   // игра, задачи, подсказки
+const BgEng = makeEngine(); // разбор партий
 const D_PUZ = 16, D_GUARD = 12;
 const evOf = l => ({ cp: l.cp, mate: l.mate, pv: l.pv });
 // разбор позиции для задачи: четыре лучших хода и (если задан) ход из партии на одной глубине
-async function analyzePos(fen, played, prio, depth = D_PUZ) {
-  const r = await Eng.ask(fen, { depth, multipv: 4 }, prio);
+async function analyzePos(fen, played, prio, depth = D_PUZ, eng = Eng) {
+  const r = await eng.ask(fen, { depth, multipv: 4 }, prio);
   if (!r || !r.lines.length) return null;
   const an = { d: depth, best: r.lines[0].u, moves: {} };
   r.lines.forEach(l => an.moves[l.u] = evOf(l));
   if (played && !an.moves[played]) {
-    const p = await Eng.ask(fen, { depth, moves: [played] }, prio);
+    const p = await eng.ask(fen, { depth, moves: [played] }, prio);
     if (p && p.lines[0]) an.moves[played] = evOf(p.lines[0]);
   }
   return an;

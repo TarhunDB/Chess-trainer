@@ -10,7 +10,7 @@ function titleOf(it) {
 }
 function sourceOf(it) {
   if (it.src && it.src.type === 'coach') return 'Задача от тренера';
-  const who = it.src && it.src.type === 'pgn' ? `Партия с ${it.src.label}` : 'Игра с ботом';
+  const who = it.src && (it.src.type === 'pgn' || it.src.type === 'cc') ? `Партия с ${it.src.label}` : 'Игра с ботом';
   return `${who}, ${dm(it.at)}${it.moveNo ? `, ${it.moveNo}-й ход` : ''}`;
 }
 function pzGet(id) {
@@ -29,7 +29,8 @@ function pzRank(id) {
 }
 const queue = () => pzIds().map((id, i) => ({ id, i, r: pzRank(id) })).sort((a, b) => a.r - b.r || a.i - b.i).map(x => x.id);
 const dueIds = () => queue().filter(id => pzRank(id) < 2);
-const curList = () => { const l = zOnly && zOnly.filter(id => S.bank[id] && !S.bank[id].off); return l && l.length ? l : queue(); };
+const liveTask = id => !!S.bank[id] && !S.bank[id].off && !S.bank[id].deleted;
+const curList = () => { const l = zOnly && zOnly.filter(liveTask); return l && l.length ? l : queue(); };
 
 /* ---------- разбор позиций банка в фоне ---------- */
 const deepening = {};
@@ -44,6 +45,7 @@ function deepen(id, prio = 2) {
     const cur = S.bank[id];
     if (!an || !cur || cur.an) return;
     cur.an = an; cur.up = Date.now();
+    touch('tasks', id);
     const best = an.moves[an.best], p = cur.played && an.moves[cur.played];
     if (p) {
       // глубокий разбор не подтвердил ошибку: задачу не показываем
@@ -56,13 +58,13 @@ function deepen(id, prio = 2) {
   });
   return rec.p;
 }
-function deepenAll() { Object.values(S.bank).filter(it => !it.an && !it.off).forEach(it => deepen(it.id)); }
+function deepenAll() { Object.values(S.bank).filter(it => !it.an && !it.off && !it.deleted).forEach(it => deepen(it.id)); }
 
 /* ---------- ход задачи ---------- */
 function openPz(id) {
   zTok++;
-  const p = pzGet(id);
-  if (!p) { const q = curList(); if (!q.length) return; return openPz(q[0]); }
+  const p = liveTask(id) ? pzGet(id) : null;
+  if (!p) { const q = curList(); if (!q.length) { Z = null; return; } return openPz(q[0]); }
   Z = { id, fen: p.fen, sel: null, promo: null, tries: 0, failed: false, done: false, show: null, msg: '', busy: false, mate: null, replay: null, tried: null, user: null, anim: null };
   S.z = id;
   let tree = p.mate && Object.keys(p.mate).length ? p.mate : null;
@@ -123,7 +125,7 @@ async function evalAnswer(p, u, tok) {
   Z.busy = false;
   if (!ev) return { an, ev: null };
   an.moves[u] = ev; // тот же ход в следующий раз получит тот же ответ
-  if (p.item) p.item.up = Date.now();
+  if (p.item) { p.item.up = Date.now(); touch('tasks', p.id); }
   save();
   return { an, ev };
 }
