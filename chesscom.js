@@ -111,7 +111,7 @@ function ccReport() {
     ['Способ запроса', c.how]
   ].filter(Boolean);
   Sheet.show(`<h2>Chess.com отвечает</h2><dl class="report">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
-    <p class="muted">Свежая партия может появиться не сразу: chess.com обещает обновлять открытые данные раз в 12–24 часа, на деле часто быстрее. Сыграй партию и проверь ещё раз: так увидим задержку.</p>
+    <p class="muted">Свежая партия может появиться не сразу: по документации chess.com эти данные могут отставать на 12–24 часа. Сыграй партию и проверь ещё раз: так увидим настоящую задержку.</p>
     <button class="btn primary" data-sheet="ccagain">Проверить ещё раз</button>
     <button class="btn" data-sheet="close">Закрыть</button>`);
 }
