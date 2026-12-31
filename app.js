@@ -182,7 +182,7 @@ function renderSetup() {
   const piece = p => `<svg viewBox="0 0 45 45" aria-hidden="true"><use href="#pc-${p}"/></svg>`;
   const color = (v, t, pic) => `<button data-a="color:${v}" aria-pressed="${S.set.color === v}">${pic}${t}</button>`;
   paint('setup', `${bar('Новая партия')}<div class="page">
-    <div><div class="label">Твой цвет</div><div class="grid3 colors">${color('w', 'Белые', piece('wK'))}${color('b', 'Чёрные', piece('bK'))}${color('r', 'Случайно', icon('shuffle'))}</div></div>
+    <div><div class="label">Твой цвет</div><div class="grid3 colors">${color('w', 'Белые', piece('wK'))}${color('b', 'Чёрные', piece('bk'))}${color('r', 'Случайно', icon('shuffle'))}</div></div>
     <div><div class="label">Соперник</div><div class="box levels">${LEVELS.map((l, i) => `<button class="li" data-a="level:${i}" aria-pressed="${S.set.level === i}"><span>${l.name}</span>${icon('check')}</button>`).join('')}</div></div>
     <div><div class="label">Часы</div><div class="seg" style="grid-template-columns:repeat(4,minmax(0,1fr))">${CLOCKS.map(([v, t]) => `<button data-a="clock:${v}" aria-pressed="${S.set.clock === v}">${t}</button>`).join('')}</div></div>
     <button class="guardbtn" role="switch" aria-checked="${S.set.guard}" data-a="guard"><span class="txt"><b>Страховка</b><small>После зевка можно вернуть ход</small></span><span class="switch"></span></button>
