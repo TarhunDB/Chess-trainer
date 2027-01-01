@@ -30,13 +30,15 @@ const DB = (() => {
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
   });
-  // ops: [store, 'put' | 'delete', значение или ключ]; всё одной транзакцией
+  // ops: [store, 'put' | 'delete' | 'clear', значение или ключ]; всё одной транзакцией
   const write = ops => new Promise((res, rej) => {
     const stores = [...new Set(ops.map(o => o[0]))];
     const tx = db.transaction(stores, 'readwrite');
-    for (const [store, kind, val] of ops) tx.objectStore(store)[kind](val);
     tx.oncomplete = () => res();
     tx.onerror = tx.onabort = () => rej(tx.error);
+    // иначе то, что успело встать в очередь до ошибки, записалось бы наполовину
+    try { for (const [store, kind, val] of ops) tx.objectStore(store)[kind](val); }
+    catch (e) { tx.abort(); rej(e); }
   });
   return { open, all, write, VERSION };
 })();

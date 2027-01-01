@@ -12,16 +12,18 @@ const defaults = () => ({
   eg: {}, egst: {},
   ui: { mode: '', ep: 'Q' },
   cc: null, // последнее обновление партий с chess.com
-  sync: { key: '', done: {} } // какие прошлые месяцы уже загружены целиком
+  sync: { key: '', done: {} }, // какие прошлые месяцы уже загружены целиком
+  bk: { at: 0, later: 0 } // когда был бэкап и до какого времени не напоминать
 });
 let S = defaults();
-const KV = ['set', 'st', 'g', 'z', 'rv', 'pool', 'ex', 'deb', 'eg', 'egst', 'ui', 'cc', 'sync'];
+const KV = ['set', 'st', 'g', 'z', 'rv', 'pool', 'ex', 'deb', 'eg', 'egst', 'ui', 'cc', 'sync', 'bk'];
 // партий и ошибок со временем тысячи: пишем только отмеченные touch(), а не сравниваем всё при каждом сохранении
 const saved = new Map(); // настройки и прочие мелкие записи: что уже лежит в базе
 const dirty = { games: new Set(), mistakes: new Set(), tasks: new Set() };
 const touch = (store, id) => dirty[store].add(id);
 const gameById = id => S.games.find(g => g.id === id);
-let newAttempts = [], flushT = 0, flushing = null, storageFailed = false;
+// frozen: идёт восстановление из файла, старое состояние из памяти в базу больше не пишется
+let newAttempts = [], flushT = 0, flushing = null, storageFailed = false, frozen = false;
 
 async function load() {
   await DB.open();
@@ -29,7 +31,7 @@ async function load() {
   const d = defaults(), raw = {};
   kv.forEach(r => { raw[r.k] = r.v; saved.set(r.k, JSON.stringify(r.v)); });
   S = Object.assign(d, raw);
-  for (const k of ['set', 'st', 'ex', 'deb', 'ui', 'sync']) S[k] = Object.assign(defaults()[k], raw[k]);
+  for (const k of ['set', 'st', 'ex', 'deb', 'ui', 'sync', 'bk']) S[k] = Object.assign(defaults()[k], raw[k]);
   // кто прошёл первый запуск до появления выбора, у того дебюты остаются включёнными
   if (raw.set && raw.set.setupDone && raw.set.debuts === undefined) S.set.debuts = true;
   S.games = games.sort((a, b) => b.at - a.at);
@@ -40,6 +42,7 @@ async function load() {
 // всё, что изменилось с прошлой записи, уходит одной транзакцией
 function flush() {
   clearTimeout(flushT); flushT = 0;
+  if (frozen) return Promise.resolve();
   if (flushing) return flushing.then(flush);
   const ops = [], marks = [], sent = [];
   const get = { games: gameById, mistakes: id => S.mistakes[id], tasks: id => S.bank[id] };
@@ -149,10 +152,12 @@ function setDeleted(id, deleted) {
   save();
 }
 // позиции для «Что под боем?»; когда их слишком много, уходят позиции из самых старых партий
+let poolRev = 0; // меняется с каждой новой позицией: длина полного списка не растёт
 function poolAdd(fen, last, at = Date.now()) {
   const k = fkey(fen);
   if (S.pool.some(p => fkey(p.fen) === k)) return;
   S.pool.push({ fen, last: last || null, at });
+  poolRev++;
   while (S.pool.length > 300) {
     let old = 0;
     S.pool.forEach((p, i) => { if ((p.at || 0) < (S.pool[old].at || 0)) old = i; });
@@ -189,6 +194,7 @@ function takeTask(d) {
 function importTasks(text) {
   let data;
   try { data = JSON.parse(text); } catch (e) { return { error: 'Файл не читается: это не JSON.' }; }
+  if (data && data.app === 'trainer-backup') return { error: 'Это файл бэкапа: жми «Восстановить из файла».' };
   const list = Array.isArray(data) ? data : data && Array.isArray(data.tasks) ? data.tasks : data && data.fen ? [data] : null;
   if (!list) return { error: 'В файле нет задач.' };
   const n = { new: 0, upd: 0, same: 0, bad: 0 };

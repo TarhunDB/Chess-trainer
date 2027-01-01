@@ -8,7 +8,7 @@
   // настоящие позиции из партий и «что было бы после другого хода» в тех же позициях
   function items() {
     const tasks = Object.values(S.bank).filter(p => !p.deleted && !p.off);
-    const stamp = `${S.pool.length}:${tasks.length}`;
+    const stamp = `${poolRev}:${S.pool.length}:${tasks.length}`;
     if (cache && cache.stamp === stamp) return cache;
     const real = [], hypo = [], c = new Chess();
     const push = (list, me, last, prev, fen) => { if (!c.in_check()) list.push({ fen: fen || c.fen(), me, last, prev, hypo: list === hypo }); };

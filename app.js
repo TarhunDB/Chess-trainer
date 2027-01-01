@@ -172,7 +172,7 @@ function renderToday() {
   const install = standalone() ? '' : `<section class="card"><h2>Установи на телефон</h2><p class="muted">${APP_STATE.install ? 'Значок появится на главном экране, приложение будет открываться без интернета.' : 'В меню браузера (⋮) выбери «Установить приложение» или «Добавить на главный экран».'}</p>${APP_STATE.install ? '<button class="btn" data-a="install">Установить</button>' : ''}</section>`;
   paint('today', `<div class="page">
     <div class="title-row"><h1>Сегодня</h1><button class="iconbtn" data-a="settings" aria-label="Настройки">${icon('sliders')}</button></div>
-    ${update}${resume}${nextTaskCard()}${syncCard()}
+    ${update}${resume}${nextTaskCard()}${Backup.card()}${syncCard()}
     <button class="rowlink" data-a="eye"><span class="ico">${icon('eye')}</span><span class="txt"><b>Что задумал соперник?</b><small>Разминка перед партией</small></span>${chev()}</button>
     ${statBoxes()}${install}
   </div>`);
@@ -309,8 +309,11 @@ function renderSettings() {
       <button class="li" data-a="sync"><span>${CC.busy ? 'Загружаю…' : 'Обновить сейчас'}<small>${c && c.error ? 'в прошлый раз не получилось' : c && c.at ? `обновлено ${ccWhen(c.at)}, новых партий: ${c.added || 0}` : 'ещё не обновлялось'}</small></span>${chev()}</button>
     </div>${c && c.error ? `<p class="note">${esc(c.error)}</p>` : ''}<p class="note">Новые партии загружаются сами, когда открываешь приложение.</p></div>
     <div class="group"><h2>Дебюты</h2>${debutSeg()}</div>
-    <div class="group"><h2>Мои данные</h2><div class="box"><button class="li" data-a="file"><span>Загрузить задачи тренера</span>${chev()}</button></div>
-      <p class="note">Всё хранится в этом телефоне. ${APP_STATE.persisted ? 'Браузер обещал не удалять это сам.' : 'Браузер пока не обещал хранить это постоянно.'} Бэкап в файл появится на этапе 3.</p></div>
+    <div class="group"><h2>Мои данные</h2><div class="box">
+      <button class="li" data-a="backup"><span>Сделать бэкап<small>${Backup.last()}</small></span>${chev()}</button>
+      <button class="li" data-a="restore"><span>Восстановить из файла</span>${chev()}</button>
+      <button class="li" data-a="file"><span>Загрузить задачи тренера</span>${chev()}</button>
+    </div><p class="note">Всё хранится только в этом телефоне: бэкап спасёт данные при поломке или смене телефона. ${APP_STATE.persisted ? 'Браузер обещал не удалять их сам.' : 'Браузер пока не обещал хранить их постоянно.'}</p></div>
     <div class="group"><h2>Оформление</h2><div class="seg themeseg" role="group" aria-label="Тема">
       ${[['dark', 'Тёмная'], ['light', 'Светлая'], ['system', 'Как в телефоне']].map(([v, t]) => `<button data-a="theme:${v}" aria-pressed="${set.theme === v}">${t}</button>`).join('')}
     </div></div>
@@ -350,7 +353,8 @@ function renderStart() {
     <div class="label" style="margin-top:18px">Дебюты</div>
     ${debutSeg()}
     <div class="grow"></div>
-    <button class="btn primary" data-a="enter" style="margin-top:24px">Начать</button>`);
+    <button class="btn primary" data-a="enter" style="margin-top:24px">Начать</button>
+    <button class="btn plain" data-a="restore" style="margin-top:8px">Восстановить из бэкапа</button>`);
 }
 function finishStart() {
   const nick = $('startnick').value.trim();
@@ -374,6 +378,9 @@ const ACT = {
   qswitch: () => { S.ui.allTasks = !S.ui.allTasks; save(); render(); },
   qall: () => { zOnly = null; render(); },
   file: () => pickTasksFile(),
+  backup: () => Backup.sheet(),
+  restore: () => Backup.restore(),
+  bklater: () => { Backup.later(); render(); toast('Напомню через 3 дня.'); },
   newgame: () => go('setup'),
   resume: () => go('game'),
   eye: () => go('eye'),
@@ -610,6 +617,7 @@ async function boot() {
   catch (e) { console.error(e); toast('Хранилище браузера не открылось: данные не сохранятся. Проверь, не режим инкогнито ли это.', 8000); }
   Fx.sound = S.set.sound; Fx.vibro = S.set.vibrate;
   applyTheme();
+  Backup.restoredNotice();
   const screen = S.set.setupDone ? 'today' : 'start';
   history.replaceState({ screen, d: 0 }, '');
   show(screen);

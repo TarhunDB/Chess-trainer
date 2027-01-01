@@ -3,7 +3,7 @@
 importScripts('version.js');
 const CACHE = 'trainer-' + self.APP_VERSION;
 const FILES = ['./', 'index.html', 'app.css', 'manifest.webmanifest',
-  'chess.js', 'data.js', 'endgame.js', 'version.js', 'ui.js', 'db.js', 'core.js', 'store.js', 'game.js', 'puzzles.js', 'eye.js', 'pgn.js', 'learn.js', 'chesscom.js', 'scan.js', 'review.js', 'app.js',
+  'chess.js', 'data.js', 'endgame.js', 'version.js', 'ui.js', 'db.js', 'core.js', 'store.js', 'game.js', 'puzzles.js', 'eye.js', 'pgn.js', 'learn.js', 'chesscom.js', 'scan.js', 'review.js', 'backup.js', 'app.js',
   'stockfish.js', 'stockfish.wasm',
   'onest-latin.woff2', 'onest-latin-ext.woff2', 'onest-cyrillic.woff2', 'onest-symbols.woff2',
   'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
