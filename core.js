@@ -220,11 +220,13 @@ function slide(board, anim, flip) {
     g.animate([{ transform: `translate(${x1 - x2}px,${y1 - y2}px)` }, { transform: 'translate(0px,0px)' }], { duration: 200, easing: 'ease-in-out' });
   }
 }
-/* Низ экрана занятия. btns: [действие, текст, класс]; o.icon = [вид, знак], o.title, o.sub, o.sheet, o.tools, o.chips */
+/* Низ экрана занятия. btns: [действие, текст, класс]; o.icon = [вид, знак], o.title, o.sub, o.sheet, o.tools, o.chips, o.why (готовый HTML пояснений) */
 function out(msg, info, btns, o = {}) {
   $('panel').classList.toggle('sheet', !!o.sheet);
   $('phead').innerHTML = o.title ? `${o.icon ? `<span class="ic ${o.icon[0]}">${o.icon[1]}</span>` : ''}<div><b>${esc(o.title)}</b>${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</div>` : '';
   $('msg').textContent = msg;
+  $('why').innerHTML = o.why || '';
+  $('panel').classList.toggle('reading', !!o.why);
   $('info').innerHTML = info;
   $('chips').innerHTML = (o.chips || []).map(([t, key]) => `<span class="chip${key ? ' key' : ''}">${esc(t)}</span>`).join('');
   $('btns').innerHTML = btns.map(([a, t, cls]) => `<button data-a="${a}" class="btn ${cls === 'main' ? 'primary' : cls === 'warn' ? 'danger' : cls || ''}">${t}</button>`).join('');

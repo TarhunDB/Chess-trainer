@@ -150,6 +150,14 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 #msg{font-size:16px;font-weight:600;line-height:1.45}
 #panel.sheet #msg{font-size:15px;font-weight:400;line-height:1.5}
 #msg:empty,#legend:empty,#info:empty,#chips:empty,#btns:empty,#phead:empty{display:none}
+#why{display:flex;flex-direction:column;gap:10px}
+#why:empty{display:none}
+.why{padding-left:12px;border-left:3px solid var(--muted);font-size:15px;line-height:1.4}
+.why.mine{border-left-color:var(--ok)}
+.why.tip{border-left-color:var(--accent)}
+.why small{font-size:13px;color:var(--muted)}
+/* пока читаешь пояснения, кнопки всегда на виду */
+#panel.reading #btns{position:sticky;bottom:0;background:var(--bg);box-shadow:0 0 0 8px var(--bg)}
 #info{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 #info .moves{color:var(--text);font-size:14px}
 #legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--muted);line-height:1.35}

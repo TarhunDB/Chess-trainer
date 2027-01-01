@@ -63,10 +63,10 @@ function show(screen) {
   G.last = Date.now();
   if (!mode) return render();
   $('act').dataset.mode = mode;
-  ['legend', 'chips', 'phead', 'info', 'btns', 'ahead', 'atitle'].forEach(id => { $(id).innerHTML = ''; });
+  ['legend', 'why', 'chips', 'phead', 'info', 'btns', 'ahead', 'atitle'].forEach(id => { $(id).innerHTML = ''; });
   $('msg').textContent = '';
   $('aprog').hidden = $('tools').hidden = $('pltop').hidden = $('plbot').hidden = true;
-  $('panel').classList.remove('sheet');
+  $('panel').classList.remove('sheet', 'reading');
   $('panel').scrollTop = 0;
   if (screen === 'game') enterGame();
   else if (screen === 'puzzle') enterPuzzle();

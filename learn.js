@@ -81,7 +81,7 @@ function tryMove(u) {
   D.sel = null; D.hint = 0; D.bad = null;
   if (u === ply[0]) {
     stepD(); D.anim = u;
-    D.msg = '✓ ' + ply[1] + (ply[4] ? ': ' + ply[4] : '');
+    D.msg = '';
     keepD();
     return botD();
   }
@@ -120,6 +120,16 @@ function hintDeb() {
   keepD();
   renderD();
 }
+/* пояснения к последним ходам: зачем сходил ты и чего хочет соперник */
+function whyD(count = 2) {
+  const first = sideOf(D.li) === 'w' ? 0 : 1;
+  const notes = DATA.lines[D.li].p.slice(0, D.ply).map((p, k) => {
+    if (!p[4]) return '';
+    const mine = k % 2 === first;
+    return `<p class="why${mine ? ' mine' : ''}"><b>${(k >> 1) + 1}${k % 2 ? '…' : '.'} ${esc(p[1])}</b> <small>${mine ? 'ты' : 'соперник'}</small><br>${esc(p[4])}</p>`;
+  });
+  return notes.slice(-count).join('');
+}
 function renderD() {
   if (S.ui.mode !== 'D' || D.li === null) return;
   const view = D.preview || D, L = DATA.lines[D.li], ply = L.p[D.ply], w = sideOf(D.li) === 'w';
@@ -138,10 +148,13 @@ function renderD() {
   else if (D.over) btns = [['next', 'Следующий', 'main'], ['again', 'Ещё раз']].concat(L.p[L.p.length - 1][1].endsWith('#') ? [] : [['play', 'Доиграть']]);
   else btns = [['hint', 'Подсказка'], ['again', 'Заново'], ['next', 'Другой']].concat(D.bad ? [['punish', 'Как накажут?']] : []);
   const info = `<span class="moves">${esc(moveList(L.p.slice(0, D.ply).map(p => p[1])))}</span>${S.deb.total ? `<br>Без ошибок пройдено: ${S.deb.done} из ${S.deb.total}` : ''}`;
-  const good = !D.preview && !D.over && D.msg.startsWith('✓ ');
   if (D.preview) return out('Так накажут (быстрая проверка).', info, btns);
-  if (D.over) return out(D.msg, info, btns, { icon: ['ok', '✓'], title: 'Вариант пройден', sub: D.mist ? '' : 'без ошибок' });
-  out(good ? (mineD() ? 'Твой ход.' : '') : D.msg, info, btns, good ? { icon: ['ok', '!'], title: D.msg.slice(2) } : {});
+  if (D.over) {
+    // без большой плашки «пройден»: иначе последнее пояснение и план не влезают на экран
+    const lastMine = (L.p.length - 1) % 2 === (w ? 0 : 1);
+    return out('', info, btns, { why: whyD(lastMine ? 1 : 2) + `<p class="why tip"><b>✓ Вариант пройден${D.mist ? '' : ' без ошибок'}</b><br>${esc(L.tip)}</p>` });
+  }
+  out(D.msg, info, btns, { why: whyD() });
 }
 function pickLine() {
   const opt = (v, t) => `<button class="opt" data-sc="${v}" aria-pressed="${S.deb.scen === v}">${esc(t)}</button>`;
